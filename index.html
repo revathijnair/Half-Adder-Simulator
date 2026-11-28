@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Half Adder Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: bench-style single column. Controls first, live circuit second, reference table last. */
+:root {
+  --bg: #eaeff2;
+  --surface: #ffffff;
+  --ink: #12202a;
+  --muted: #566873;
+  --line: #d0dae0;
+  --accent: #0a7a8a;
+  --accent-soft: #dff1f3;
+  --high: #d97706;
+  --high-soft: #fdecd0;
+  --low: #aab8c1;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1418; --surface: #142026; --ink: #e6eef2; --muted: #8fa3ad;
+    --line: #25363f; --accent: #4fd1c5; --accent-soft: #123137;
+    --high: #ffb020; --high-soft: #3a2a0c; --low: #3d505a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1418; --surface: #142026; --ink: #e6eef2; --muted: #8fa3ad;
+  --line: #25363f; --accent: #4fd1c5; --accent-soft: #123137;
+  --high: #ffb020; --high-soft: #3a2a0c; --low: #3d505a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; letter-spacing: -0.01em; }
+h2 { font-size: 18px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+.lede { color: var(--muted); max-width: 62ch; margin: 10px 0 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+
+/* Controls */
+.bench { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.switch-box { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch-box .name { font-family: var(--font-display); font-weight: 700; font-size: 20px; }
+.switch-box .sub { display: block; font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--muted); }
+.sw {
+  position: relative; width: 84px; height: 44px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--bg); cursor: pointer; padding: 0; flex: none; transition: background .2s, border-color .2s;
+}
+.sw .knob {
+  position: absolute; top: 4px; left: 4px; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--low); color: var(--surface); display: grid; place-items: center;
+  font-family: var(--font-mono); font-weight: 700; font-size: 14px; transition: transform .2s, background .2s;
+}
+.sw[aria-checked="true"] { background: var(--high-soft); border-color: var(--high); }
+.sw[aria-checked="true"] .knob { transform: translateX(40px); background: var(--high); }
+.sw:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.lamps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.lamp { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; align-items: center; gap: 14px; transition: background .2s, border-color .2s; }
+.lamp .bulb { width: 18px; height: 18px; border-radius: 50%; background: var(--low); flex: none; transition: background .2s, box-shadow .2s; }
+.lamp .val { font-family: var(--font-mono); font-weight: 700; font-size: 34px; line-height: 1; margin-left: auto; }
+.lamp .lbl { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; color: var(--muted); }
+.lamp .expr { display: block; font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+.lamp.on { background: var(--high-soft); border-color: var(--high); }
+.lamp.on .bulb { background: var(--high); box-shadow: 0 0 0 5px color-mix(in srgb, var(--high) 25%, transparent); }
+
+.sumline { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between; }
+.equation { font-family: var(--font-mono); font-weight: 700; font-size: 20px; }
+.equation small { font-weight: 500; color: var(--muted); font-size: 13px; }
+.btn {
+  font: 600 14px var(--font-body); padding: 10px 18px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--surface);
+}
+.btn.ghost { background: transparent; color: var(--accent); }
+.explain { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
+
+/* Circuit */
+.circuit { overflow-x: auto; }
+.circuit svg { width: 100%; min-width: 460px; height: auto; display: block; }
+.w { fill: none; stroke: var(--low); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+.w.on { stroke: var(--high); }
+.dot { fill: var(--low); transition: fill .25s; }
+.dot.on { fill: var(--high); }
+.gate { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.gate-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.gate-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; fill: var(--ink); text-anchor: middle; }
+.gate-expr { font-family: var(--font-mono); font-size: 12px; fill: var(--muted); text-anchor: middle; }
+.sig { font-family: var(--font-mono); font-weight: 700; font-size: 16px; fill: var(--ink); }
+.out-bulb { fill: var(--surface); stroke: var(--low); stroke-width: 3; transition: fill .25s, stroke .25s; }
+.out-bulb.on { fill: var(--high); stroke: var(--high); }
+
+/* Truth table */
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); text-align: center; font-variant-numeric: tabular-nums; }
+th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; letter-spacing: 0.1em; color: var(--muted); font-weight: 500; }
+td { font-size: 18px; font-weight: 700; }
+tbody tr { cursor: pointer; transition: background .15s; }
+tbody tr:hover { background: var(--accent-soft); }
+tbody tr.current { background: var(--high-soft); }
+tbody tr.current td { color: var(--high); }
+tbody tr td.one { color: var(--accent); }
+tbody tr.current td.one { color: var(--high); }
+
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rules p { margin: 6px 0 0; color: var(--muted); }
+.code { font-family: var(--font-mono); background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; color: var(--ink); font-size: 13px; }
+footer { color: var(--muted); font-size: 12px; text-align: center; font-family: var(--font-mono); letter-spacing: 0.06em; }
+
+@media (max-width: 560px) {
+  .bench, .lamps, .rules { grid-template-columns: 1fr; }
+  .card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Digital logic · Combinational circuits</p>
+    <h1>Half Adder Simulator</h1>
+    <p class="lede">Flip the two input switches and follow the signal through an XOR gate and an AND gate to see how a computer adds one bit to another.</p>
+  </header>
+
+  <section class="card" aria-labelledby="h-inputs">
+    <div class="card-head">
+      <h2 id="h-inputs">Inputs and outputs</h2>
+      <p class="hint">Use the switches, or click a row in the truth table.</p>
+    </div>
+
+    <div class="bench">
+      <div class="switch-box">
+        <div><span class="name">Input A</span><span class="sub">First bit</span></div>
+        <button class="sw" id="swA" role="switch" aria-checked="false" aria-label="Input A"><span class="knob" id="knobA">0</span></button>
+      </div>
+      <div class="switch-box">
+        <div><span class="name">Input B</span><span class="sub">Second bit</span></div>
+        <button class="sw" id="swB" role="switch" aria-checked="false" aria-label="Input B"><span class="knob" id="knobB">0</span></button>
+      </div>
+    </div>
+
+    <div class="lamps">
+      <div class="lamp" id="lampSum">
+        <span class="bulb"></span>
+        <div><span class="lbl">SUM</span><span class="expr">A ⊕ B</span></div>
+        <span class="val" id="sumVal">0</span>
+      </div>
+      <div class="lamp" id="lampCarry">
+        <span class="bulb"></span>
+        <div><span class="lbl">CARRY</span><span class="expr">A · B</span></div>
+        <span class="val" id="carryVal">0</span>
+      </div>
+    </div>
+
+    <div class="sumline">
+      <div class="equation" id="equation" aria-live="polite">0 + 0 = 00<small> (binary)</small></div>
+      <button class="btn ghost" id="play" type="button">Play all four cases</button>
+    </div>
+    <p class="explain" id="explain" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-circuit">
+    <div class="card-head">
+      <h2 id="h-circuit">Logic circuit</h2>
+      <p class="hint">Amber wires carry a 1. Grey wires carry a 0.</p>
+    </div>
+    <div class="circuit">
+      <svg viewBox="0 0 640 300" role="img" aria-label="Half adder circuit: inputs A and B each feed an XOR gate that outputs Sum and an AND gate that outputs Carry.">
+        <text x="8" y="76" class="sig">A = <tspan id="cA">0</tspan></text>
+        <text x="8" y="236" class="sig">B = <tspan id="cB">0</tspan></text>
+
+        <path class="w" data-sig="a" d="M70 70 H130"/>
+        <path class="w" data-sig="a" d="M130 70 V60 H262"/>
+        <path class="w" data-sig="a" d="M130 70 V200 H260"/>
+        <path class="w" data-sig="b" d="M70 230 H110"/>
+        <path class="w" data-sig="b" d="M110 230 V100 H262"/>
+        <path class="w" data-sig="b" d="M110 230 V240 H260"/>
+        <circle class="dot" data-sig="a" cx="130" cy="70" r="5"/>
+        <circle class="dot" data-sig="b" cx="110" cy="230" r="5"/>
+
+        <path class="gate" d="M260 40 Q310 40 360 80 Q310 120 260 120 Q290 80 260 40 Z"/>
+        <path class="gate-line" d="M248 40 Q278 80 248 120"/>
+        <text class="gate-name" x="300" y="78">XOR</text>
+        <text class="gate-expr" x="300" y="98">A ⊕ B</text>
+
+        <path class="gate" d="M260 180 H300 A40 40 0 0 1 300 260 H260 Z"/>
+        <text class="gate-name" x="291" y="218">AND</text>
+        <text class="gate-expr" x="291" y="238">A · B</text>
+
+        <path class="w" data-sig="sum" d="M360 80 H474"/>
+        <path class="w" data-sig="carry" d="M340 220 H474"/>
+        <circle class="out-bulb" data-sig="sum" cx="490" cy="80" r="16"/>
+        <circle class="out-bulb" data-sig="carry" cx="490" cy="220" r="16"/>
+        <text x="516" y="86" class="sig">SUM = <tspan id="cSum">0</tspan></text>
+        <text x="516" y="226" class="sig">CARRY = <tspan id="cCarry">0</tspan></text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-truth">
+    <div class="card-head">
+      <h2 id="h-truth">Truth table</h2>
+      <p class="hint">The highlighted row matches the current switches.</p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>A</th><th>B</th><th>SUM</th><th>CARRY</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>HALF ADDER SIMULATOR · 2 INPUTS · 2 GATES · 4 STATES</footer>
+</div>
+
+<script>
+// Two input bits live in an array: index 0 is A, index 1 is B.
+var inputs = [0, 0];
+// Every possible input pair, used to build and highlight the truth table.
+var combos = [{a:0,b:0},{a:0,b:1},{a:1,b:0},{a:1,b:1}];
+var timer = null, step = 0;
+
+function halfAdder(a, b) { return { sum: a ^ b, carry: a & b }; }
+
+var explanations = {
+  "0,0": "Neither input is 1, so XOR gives 0 and AND gives 0. Nothing to add and nothing to carry.",
+  "0,1": "The inputs differ, so XOR gives 1. Only one input is 1, so AND gives 0 and nothing is carried.",
+  "1,0": "The inputs differ, so XOR gives 1. Only one input is 1, so AND gives 0 and nothing is carried.",
+  "1,1": "Both inputs are 1. XOR gives 0 for the ones place and AND gives 1, which is carried to the next column: 1 + 1 = 10 in binary."
+};
+
+var tbody = document.getElementById("rows");
+combos.forEach(function (c, i) {
+  var r = halfAdder(c.a, c.b);
+  var tr = document.createElement("tr");
+  tr.id = "row" + i;
+  tr.innerHTML = "<td>" + c.a + "</td><td>" + c.b + "</td><td class='" + (r.sum ? "one" : "") + "'>" + r.sum + "</td><td class='" + (r.carry ? "one" : "") + "'>" + r.carry + "</td>";
+  tr.addEventListener("click", function () { stopPlay(); inputs[0] = c.a; inputs[1] = c.b; render(); });
+  tbody.appendChild(tr);
+});
+
+function setOn(el, on) { el.classList.toggle("on", !!on); }
+
+function render() {
+  var a = inputs[0], b = inputs[1];
+  var out = halfAdder(a, b);
+  var sig = { a: a, b: b, sum: out.sum, carry: out.carry };
+
+  ["A", "B"].forEach(function (n, i) {
+    var sw = document.getElementById("sw" + n);
+    sw.setAttribute("aria-checked", inputs[i] ? "true" : "false");
+    document.getElementById("knob" + n).textContent = inputs[i];
+  });
+
+  document.getElementById("sumVal").textContent = out.sum;
+  document.getElementById("carryVal").textContent = out.carry;
+  setOn(document.getElementById("lampSum"), out.sum);
+  setOn(document.getElementById("lampCarry"), out.carry);
+
+  document.getElementById("cA").textContent = a;
+  document.getElementById("cB").textContent = b;
+  document.getElementById("cSum").textContent = out.sum;
+  document.getElementById("cCarry").textContent = out.carry;
+  document.querySelectorAll("[data-sig]").forEach(function (el) {
+    setOn(el, sig[el.getAttribute("data-sig")]);
+  });
+
+  document.getElementById("equation").innerHTML =
+    a + " + " + b + " = " + out.carry + out.sum + "<small> (binary)</small>";
+  document.getElementById("explain").textContent = explanations[a + "," + b];
+
+  combos.forEach(function (c, i) {
+    document.getElementById("row" + i).classList.toggle("current", c.a === a && c.b === b);
+  });
+}
+
+function toggle(i) { stopPlay(); inputs[i] = inputs[i] ? 0 : 1; render(); }
+document.getElementById("swA").addEventListener("click", function () { toggle(0); });
+document.getElementById("swB").addEventListener("click", function () { toggle(1); });
+
+var playBtn = document.getElementById("play");
+function stopPlay() {
+  if (timer) { clearInterval(timer); timer = null; }
+  playBtn.textContent = "Play all four cases";
+}
+function tick() {
+  var c = combos[step % 4];
+  inputs[0] = c.a; inputs[1] = c.b; step++; render();
+}
+playBtn.addEventListener("click", function () {
+  if (timer) { stopPlay(); return; }
+  playBtn.textContent = "Stop";
+  step = 0; tick();
+  timer = setInterval(tick, 1600);
+});
+
+inputs = [1, 1];
+render();
+</script>
+</body>
+</html>
